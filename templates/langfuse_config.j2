@@ -1,0 +1,96 @@
+---
+langfuse:
+  features:
+    telemetryEnabled: false
+    signUpDisabled: false
+    experimentalFeaturesEnabled: true
+  logging:
+    # -- Set the log level for the application (trace, debug, info, warn, error, fatal)
+    level: info
+    # -- Set the log format for the application (text or json)
+    format: text
+  securityContext:
+    runAsUser: 0
+    runAsGroup: 0
+    allowPrivilegeEscalation: true
+  salt: 
+    value: "{{ apiKeySalt }}"
+  nextauth:
+    url: "https://langfuse.site.com"
+    secret: 
+      value: "{{ nextauthSecret }}"
+  additionalEnv:
+    - name: AUTH_GOOGLE_CLIENT_ID
+      value: "{{ AUTH_GOOGLE_CLIENT_ID }}"
+    - name: AUTH_GOOGLE_CLIENT_SECRET
+      value: "{{ AUTH_GOOGLE_CLIENT_SECRET }}"
+    - name: AUTH_GOOGLE_ALLOWED_DOMAINS
+      value: "site.com"
+    - name: AUTH_DISABLE_USERNAME_PASSWORD
+      value: "true"
+    - name: LANGFUSE_DEFAULT_ORG_ROLE
+      value: "VIEWER"
+    - name: LANGFUSE_DEFAULT_ORG_ID
+      value: "cm8g81uw6000o0b07ed631jzq"
+  web:
+    service:
+      type: LoadBalancer
+      port: 443
+      annotations:
+        service.beta.kubernetes.io/aws-load-balancer-type: nlb
+        service.beta.kubernetes.io/aws-load-balancer-ssl-ports: https
+        service.beta.kubernetes.io/aws-load-balancer-backend-protocol: tcp
+        service.beta.kubernetes.io/aws-load-balancer-ssl-cert: "{{ arnCert }}"
+  encryptionKey:
+    value: "{{ ENCRYPT_KEY }}"
+    secretKeyRef:
+      name: ""
+      key: ""
+
+valkey:
+  auth:
+    password: "{{ valkeyAuthPassword }}"
+clickhouse:
+  auth:
+    username: default
+    password: "{{ CLICKHOUSE_PASSWORD }}"
+  url: http://langfuse-clickhouse:8123
+  migrationUrl: clickhouse://langfuse-clickhouse:9000
+
+s3:
+  eventUpload:
+    secretAccessKey:
+      value: "miniosecret"
+    enabled: true
+    region: auto
+    endpoint: http://langfuse-s3:9000
+    forcePathStyle: true
+    bucket: langfuse
+    accessKeyId: 
+      value: "minio"
+  auth:
+    rootPassword: "miniosecret"
+  persistence:
+    size: 500Gi    
+
+postgresql:
+  deploy: true
+  auth:
+    password: {{ POSTGRES_PASSWORD }}
+    username: postgres
+    database: postgres_langfuse
+
+redis:
+  deploy: true
+  port: 6379
+  host: langfuse-redis-primary
+  auth:
+    username: "default"
+    password: "{{ REDIS_PASSWORD }}"
+    database: 0
+  tls:
+    enabled: false
+  architecture: standalone
+  primary:
+    extraFlags:
+      - "--maxmemory-policy noeviction"

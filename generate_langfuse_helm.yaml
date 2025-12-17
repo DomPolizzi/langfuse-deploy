@@ -1,0 +1,43 @@
+
+---
+- hosts: localhost
+  vars:
+    helm_chart_url: "https://langchain-ai.github.io/helm/"
+    import_vault_secrets_url: "$VAULT_URL"
+    langfuse_chart: "langfuse_config.yaml"
+  vars_files:
+    - vars/vault_vars.yaml
+  tasks:
+    - name: "Get Vault Secrets"
+      register: import_vault_secrets_output
+      no_log: True # Hide secrets in output
+      run_once: True
+      failed_when: import_vault_secrets_output.status != 204 and import_vault_secrets_output.status != 200
+      ansible.builtin.uri:
+        url: "{{ import_vault_secrets_url }}"
+        validate_certs: False
+        return_content: True
+        headers:
+          X-Vault-Token: "{{ import_vault_secrets_token }}"
+        method: "GET"
+      delegate_to: localhost
+    
+    - name: "Set Secrets"
+      ansible.builtin.set_fact:
+        apiKeySalt: "{{ import_vault_secrets_output.json.data.data.apiKeySalt }}"
+        AUTH_GOOGLE_CLIENT_ID: "{{ import_vault_secrets_output.json.data.data.AUTH_GOOGLE_CLIENT_ID }}"
+        AUTH_GOOGLE_CLIENT_SECRET : "{{ import_vault_secrets_output.json.data.data.AUTH_GOOGLE_CLIENT_SECRET }}"
+        arnCert: "{{ import_vault_secrets_output.json.data.data.arnCert }}"
+        CLICKHOUSE_PASSWORD: "{{ import_vault_secrets_output.json.data.data.CLICKHOUSE_PASSWORD }}"
+        nextauthSecret: "{{ import_vault_secrets_output.json.data.data.nextauthSecret }}"
+#        REDIS_CONNECTION_STRING: "{{ import_vault_secrets_output.json.data.data.REDIS_CONNECTION_STRING }}"
+        valkeyAuthPassword: "{{ import_vault_secrets_output.json.data.data.valkeyAuthPassword }}"
+        POSTGRES_PASSWORD: "{{ import_vault_secrets_output.json.data.data.PostgresPassword}}"
+        REDIS_PASSWORD: "{{ import_vault_secrets_output.json.data.data.RedisPassword}}"
+      no_log: true
+      delegate_to: localhost
+    
+    - name: write vars using jinja2
+      ansible.builtin.template:
+        src: templates/langfuse_config.j2
+        dest: "{{ langfuse_chart }}"
